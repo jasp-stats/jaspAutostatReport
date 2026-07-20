@@ -9,9 +9,9 @@ Maintainer: JASP Team <info@jasp-stats.org>
 Description: Deterministic R scripting layer for generating annotated
     reports via the JASP JSON-RPC toolset. Provides ergonomic wrappers
     around the JASP RPC methods (analysis_run, analysis_results,
-    analysis_createAnnotation, write_report, etc.) and a report
-    composition DSL for interleaving prose with references to existing
-    JASP result elements.
+    analysis_createAnnotation, write_report, etc.) and a small
+    element-builder API (el_md, el_ref) for composing prose and
+    result references into reports.
 License: GPL2+
 Encoding: UTF-8
 LazyData: true
