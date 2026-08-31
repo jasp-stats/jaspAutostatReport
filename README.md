@@ -96,6 +96,7 @@ for the analysis's `module::analysis` by checking these locations **in order**
 |---|---|---|
 | 1 | `<appData>/roboreport/<module>/<AnalysisName>.R` | **User / dev override** |
 | 2 | `<module>/inst/scripts/roboreport/<AnalysisName>.R` | Ships with the module |
+| 3 | `Resources/roboreport/<module>/<AnalysisName>.R` | App-bundled **demo** fallback |
 
 `<appData>` is JASP's roaming app-data directory
 (`QStandardPaths::AppDataLocation`):
@@ -122,11 +123,13 @@ repeat. No module rebuild, no reinstall.
 
 It is also a handy **diagnostic**: drop a script whose `roboreport_main()` just
 calls `stop("[marker]")`. If the error dialog appears, the override (priority 1)
-is winning; if the normal report appears, the module copy (priority 2) is in
+is winning; if the normal report appears, a shipped copy (priority 2 or 3) is in
 effect. This is how the resolution order itself was verified.
 
-> **Note:** `Resources/roboreport/` is **no longer** consulted — that fallback
-> was removed. The two locations above are the only ones checked.
+> **Note:** `Resources/roboreport/` (priority 3) is an app-bundled fallback
+> meant for **demos**: it lets a demo ship a RoboReport script even when the
+> target module ships none. Because it has the *lowest* priority, it never
+> overrides the module's own script or your app-data override.
 
 > ⚠️ **Remove your override when done**, or it keeps shadowing the real script
 > for that analysis:

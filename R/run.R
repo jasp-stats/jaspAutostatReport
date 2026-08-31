@@ -20,6 +20,23 @@
 # run_script - the C++ entry point
 # ============================================================================
 
+# Format a captured call stack (from sys.calls()) into a readable, numbered
+# traceback, dropping the tryCatch/withCallingHandlers machinery frames so the
+# output shows only the script's own call chain (e.g. which builder failed).
+.rr_format_traceback <- function(calls) {
+  if (is.null(calls) || length(calls) == 0)
+    return("  (no traceback available)")
+  deparsed <- vapply(calls, function(cl)
+    paste(deparse(cl, width.cutoff = 500L), collapse = " "), character(1))
+  machinery <- grepl(
+    "^(tryCatch|doTryCatch|withCallingHandlers)|^local\\(|^h\\(simpleError|sys\\.calls\\(\\)|traceback_calls",
+    deparsed)
+  deparsed <- deparsed[!machinery]
+  if (length(deparsed) == 0)
+    return("  (no traceback available)")
+  paste(sprintf("%3d: %s", seq_along(deparsed), deparsed), collapse = "\n")
+}
+
 #' Run a RoboReport script.
 #'
 #' Sources the script file into a fresh environment (whose parent is the
@@ -77,5 +94,27 @@ run_script <- function(path, analysisId, rpcHost, rpcPort,
   }
 
   # Fire it. analysisId is the one typed parameter every script gets.
-  main_fn(analysisId = analysisId)
+  # Wrap the call so that on error the R call stack is captured and appended
+  # to the error message. The JASP engine surfaces everything after "Error: "
+  # in the RoboReport error popup, so the popup then includes a traceback that
+  # pinpoints the failing builder (e.g. build_abstract) instead of a bare
+  # "argument is of length zero".
+  traceback_calls <- NULL
+  result <- tryCatch(
+    withCallingHandlers(
+      main_fn(analysisId = analysisId),
+      error = function(e) { traceback_calls <<- sys.calls() }
+    ),
+    error = function(e) e
+  )
+
+  if (inherits(result, "error")) {
+    stop(sprintf(
+      "%s\n\n--- Traceback (most recent call last) ---\n%s",
+      conditionMessage(result),
+      .rr_format_traceback(traceback_calls)
+    ), call. = FALSE)
+  }
+
+  invisible(result)
 }
