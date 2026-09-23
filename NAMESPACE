@@ -21,6 +21,7 @@ export(rr_write_report)
 export(el_ref)
 export(el_md)
 export(run_script)
+export(rr_general_intro)
 
 export(fmt_p)
 export(fmt_ci)
