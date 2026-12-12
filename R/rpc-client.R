@@ -1,22 +1,22 @@
 #'
-#' RPC transport and tool wrappers for JASP RoboReport.
+#' RPC transport and tool wrappers for JASP Autostat Report.
 #'
-#' The low-level layer: one HTTP call function (`rr_call`) and thin 1:1
+#' The low-level layer: one HTTP call function (`ar_call`) and thin 1:1
 #' wrappers for every method in the JASP OpenRPC spec
 #' (`Resources/JASP_RPC.json`).
 #'
 #' Endpoint configuration is stored in a package-level environment
-#' (`.rr_config`) set by `run_script()` when the C++ launcher fires it.
+#' (`.ar_config`) set by `run_script()` when the C++ launcher fires it.
 #' Scripts never touch host/port directly.
 
 # ============================================================================
 # Package-level config environment
 # ============================================================================
 
-.rr_config <- new.env(parent = emptyenv())
-.rr_config$host      <- "127.0.0.1"
-.rr_config$port      <- 48164L
-.rr_config$timeoutMs <- 300000L  # 5 minutes
+.ar_config <- new.env(parent = emptyenv())
+.ar_config$host      <- "127.0.0.1"
+.ar_config$port      <- 48164L
+.ar_config$timeoutMs <- 300000L  # 5 minutes
 
 #' Set the RPC endpoint. Called by `run_script()` on entry.
 #'
@@ -24,16 +24,16 @@
 #' @param port Port number (default `48164L`).
 #' @param timeoutMs Request timeout in milliseconds (default `60000L`).
 #' @keywords internal
-.rr_set_endpoint <- function(host = "127.0.0.1",
+.ar_set_endpoint <- function(host = "127.0.0.1",
                              port = 48164L,
                              timeoutMs = 300000L) {
-  .rr_config$host      <- host
-  .rr_config$port      <- as.integer(port)
-  .rr_config$timeoutMs <- as.integer(timeoutMs)
+  .ar_config$host      <- host
+  .ar_config$port      <- as.integer(port)
+  .ar_config$timeoutMs <- as.integer(timeoutMs)
 }
 
-.rr_endpoint <- function() {
-  sprintf("http://%s:%d/rpc", .rr_config$host, .rr_config$port)
+.ar_endpoint <- function() {
+  sprintf("http://%s:%d/rpc", .ar_config$host, .ar_config$port)
 }
 
 # ============================================================================
@@ -48,13 +48,13 @@
 #'
 #' The JASP dispatcher enforces a single in-flight call at a time
 #' (`m_inFlight` guard). This blocking call naturally satisfies that
-#' constraint - never issue concurrent `rr_call`s.
+#' constraint - never issue concurrent `ar_call`s.
 #'
 #' @param method The JSON-RPC method name (e.g. `"analysis_run"`).
 #' @param params A named list of parameters. Defaults to an empty list.
 #' @return The parsed `result` field as an R list (or scalar).
 #' @export
-rr_call <- function(method, params = list()) {
+ar_call <- function(method, params = list()) {
   body <- list(
     jsonrpc = "2.0",
     id      = 1L,
@@ -62,9 +62,9 @@ rr_call <- function(method, params = list()) {
     params  = params
   )
 
-  req <- httr2::request(.rr_endpoint()) |>
+  req <- httr2::request(.ar_endpoint()) |>
     httr2::req_body_json(body) |>
-    httr2::req_timeout(.rr_config$timeoutMs / 1000) |>
+    httr2::req_timeout(.ar_config$timeoutMs / 1000) |>
     httr2::req_error(is_error = ~ FALSE)  # we handle errors from the body
 
   resp <- httr2::req_perform(req)
@@ -100,16 +100,29 @@ rr_call <- function(method, params = list()) {
 
 #' Create a new analysis by module and analysis name.
 #'
+#' JASP marks analyses created over RPC with an `" (AI)"` title suffix,
+#' because the RPC toolset is mostly driven by AI agents. Autostat Report
+#' output is deterministic, not AI-generated, so this wrapper asks JASP to
+#' leave the suffix off (`aiLabel = FALSE`).
+#'
 #' @param module JASP module name (e.g. `"jaspTTests"`).
 #' @param analysis Analysis name within the module (e.g. `"TTestIndependent"`).
+#' @param title Optional title for the new analysis. `NULL` (default) keeps
+#'   the analysis's own default title.
+#' @param aiLabel If `TRUE`, JASP appends `" (AI)"` to the title. Default
+#'   `FALSE`.
 #' @return List with `status`, `analysisId`, `module`, `analysis`, `options`,
 #'   `optionMeta`.
 #' @export
-rr_analysis_create <- function(module, analysis) {
-  rr_call("analysis_create", list(
+ar_analysis_create <- function(module, analysis, title = NULL,
+                               aiLabel = FALSE) {
+  params <- list(
     module   = module,
-    analysis = analysis
-  ))
+    analysis = analysis,
+    aiLabel  = isTRUE(aiLabel)
+  )
+  if (!is.null(title)) params$title <- title
+  ar_call("analysis_create", params)
 }
 
 #' Set options on an analysis and run it, blocking up to `timeoutMs`.
@@ -117,7 +130,7 @@ rr_analysis_create <- function(module, analysis) {
 #' Combines setOptions + run + (optionally) wait-for-results in one call.
 #' If `wait` is `TRUE` and the analysis finishes within the timeout, the
 #' response includes `results`. If the timeout fires, `status` is
-#' `"running"` - poll with `rr_analysis_results()`.
+#' `"running"` - poll with `ar_analysis_results()`.
 #'
 #' @param analysisId Integer analysis identifier.
 #' @param options Named list of option name/value pairs to set.
@@ -129,11 +142,11 @@ rr_analysis_create <- function(module, analysis) {
 #'   `analysisId`, `results` (if finished), `optionMetaDelta` or
 #'   `optionMeta`.
 #' @export
-rr_analysis_run <- function(analysisId, options,
+ar_analysis_run <- function(analysisId, options,
                             wait = TRUE,
                             timeoutMs = 120000L,
                             optionMetaDelta = TRUE) {
-  rr_call("analysis_run", list(
+  ar_call("analysis_run", list(
     analysisId       = analysisId,
     options          = options,
     wait             = wait,
@@ -142,7 +155,7 @@ rr_analysis_run <- function(analysisId, options,
   ))
 }
 
-#' Poll for analysis results. Only call after `rr_analysis_run()` returned
+#' Poll for analysis results. Only call after `ar_analysis_run()` returned
 #' `status = "running"`.
 #'
 #' @param analysisId Integer analysis identifier.
@@ -150,10 +163,10 @@ rr_analysis_run <- function(analysisId, options,
 #' @param timeoutMs Max milliseconds to wait (default 30000).
 #' @return List with `status`, `results` (if finished).
 #' @export
-rr_analysis_results <- function(analysisId,
+ar_analysis_results <- function(analysisId,
                                 wait = TRUE,
                                 timeoutMs = 120000L) {
-  rr_call("analysis_results", list(
+  ar_call("analysis_results", list(
     analysisId = analysisId,
     wait       = wait,
     timeoutMs  = timeoutMs
@@ -176,11 +189,11 @@ rr_analysis_results <- function(analysisId,
 #' @return List with `status`, `analyses` (list of per-analysis state),
 #'   `missing` (vector of unknown IDs).
 #' @export
-rr_get_analyses_state <- function(analysisIds, include_options = TRUE,
+ar_get_analyses_state <- function(analysisIds, include_options = TRUE,
                                 options_meta_diff = TRUE,
                                 include_results = FALSE,
                                 include_descriptions = FALSE) {
-  rr_call("get_analyses_state", list(
+  ar_call("get_analyses_state", list(
     analysisIds          = I(as.integer(analysisIds)),
     include_options      = include_options,
     options_meta_diff    = options_meta_diff,
@@ -196,8 +209,8 @@ rr_get_analyses_state <- function(analysisIds, include_options = TRUE,
 #' @return List with `status`, `module`, `analysis`, `help` (markdown
 #'   string, may be empty).
 #' @export
-rr_analysis_context <- function(module, analysis) {
-  rr_call("analysis_context", list(
+ar_analysis_context <- function(module, analysis) {
+  ar_call("analysis_context", list(
     module   = module,
     analysis = analysis
   ))
@@ -209,8 +222,8 @@ rr_analysis_context <- function(module, analysis) {
 #'
 #' @return List with `modules` - an array of `{name, title, analyses}`.
 #' @export
-rr_modules_list <- function() {
-  rr_call("modules_list")
+ar_modules_list <- function() {
+  ar_call("modules_list")
 }
 
 #' List all analyses currently in the workspace.
@@ -218,8 +231,8 @@ rr_modules_list <- function() {
 #' @return List with `analyses` (array of `{id, module, analysis, title}`)
 #'   and `activeAnalysisId`.
 #' @export
-rr_analyses_list <- function() {
-  rr_call("analyses_list")
+ar_analyses_list <- function() {
+  ar_call("analyses_list")
 }
 
 # ---- Data ------------------------------------------------------------------
@@ -229,8 +242,8 @@ rr_analyses_list <- function() {
 #' @return List with `status`, `path`, `rowCount`, `columnCount`,
 #'   `columns` (array of `{name, type, distinctCount}`).
 #' @export
-rr_data_info <- function() {
-  rr_call("data_info")
+ar_data_info <- function() {
+  ar_call("data_info")
 }
 
 # ---- Result composition ----------------------------------------------------
@@ -242,22 +255,38 @@ rr_data_info <- function() {
 
 #' Compose results into an existing analysis.
 #'
+#' This is the output path of Autostat Report scripts: the report is composed
+#' into the sibling analysis the script created with `ar_create_and_run()`.
+#'
+#' By default the target analysis is made **read-only** (`readOnly = TRUE`):
+#' JASP freezes its form and never runs it again, so the composed report
+#' cannot be wiped by a changed option, a refresh or a data edit. The
+#' analysis keeps its own tables and plots, so the report stays intact when
+#' the workspace is saved and reopened.
+#'
 #' @param analysisId Target analysis to write into.
 #' @param elements List of element objects (see `el_ref()`, `el_md()`).
 #' @param status Optional: `"fatalError"` to mark the analysis as failed.
+#' @param readOnly If `TRUE` (default), make the target analysis read-only
+#'   after composing. Set `FALSE` to keep it editable (a later re-run then
+#'   replaces the composed output with plain analysis results).
 #' @return List with `status`, `analysisId`, `module`, `analysis`.
 #' @export
-rr_compose_results <- function(analysisId, elements, status = NULL) {
-  params <- list(analysisId = analysisId, elements = elements)
+ar_compose_results <- function(analysisId, elements, status = NULL,
+                               readOnly = TRUE) {
+  params <- list(analysisId = analysisId, elements = elements,
+                 readOnly = isTRUE(readOnly))
   if (!is.null(status)) params$status <- status
-  rr_call("analysis_composeResults", params)
+  ar_call("analysis_composeResults", params)
 }
 
 #' Duplicate an analysis, mark it as an annotation, and compose results
 #' into the duplicate.
 #'
-#' This is the primary output path for RoboReport scripts: the source
-#' analysis stays pristine, and the annotation appears alongside it.
+#' The annotation is read-only, but its plots are files of the analysis it
+#' was made from: they are lost from a saved workspace once that analysis is
+#' removed. Autostat Report scripts therefore compose into their own sibling
+#' analysis instead (`ar_compose_results()`).
 #'
 #' @param analysisId The source analysis to annotate (will be duplicated).
 #' @param elements List of element objects (see `el_ref()`, `el_md()`).
@@ -265,10 +294,10 @@ rr_compose_results <- function(analysisId, elements, status = NULL) {
 #' @return List with `status`, `analysisId` (the new annotation's ID),
 #'   `module`, `analysis`.
 #' @export
-rr_create_annotation <- function(analysisId, elements, status = NULL) {
+ar_create_annotation <- function(analysisId, elements, status = NULL) {
   params <- list(analysisId = analysisId, elements = elements)
   if (!is.null(status)) params$status <- status
-  rr_call("analysis_createAnnotation", params)
+  ar_call("analysis_createAnnotation", params)
 }
 
 #' Create or update a top-level Report analysis.
@@ -282,13 +311,13 @@ rr_create_annotation <- function(analysisId, elements, status = NULL) {
 #' @param status Optional: `"fatalError"` to mark the report as failed.
 #' @return List with `status`, `reportId`, `title`.
 #' @export
-rr_write_report <- function(elements, title = NULL, reportId = NULL,
+ar_write_report <- function(elements, title = NULL, reportId = NULL,
                             status = NULL) {
   params <- list(elements = elements)
   if (!is.null(title))    params$title    <- title
   if (!is.null(reportId)) params$reportId <- reportId
   if (!is.null(status))   params$status   <- status
-  rr_call("write_report", params)
+  ar_call("write_report", params)
 }
 
 # ---- Element constructors (build `elements[]` entries) ---------------------

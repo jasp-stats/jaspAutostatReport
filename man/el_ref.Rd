@@ -4,8 +4,8 @@
 \title{Element constructors for result composition}
 \description{
 Build entries for the \code{elements[]} array passed to
-\code{\link{rr_compose_results}}, \code{\link{rr_create_annotation}}, or
-\code{\link{rr_write_report}}.
+\code{\link{ar_compose_results}}, \code{\link{ar_create_annotation}}, or
+\code{\link{ar_write_report}}.
 }
 \usage{
 el_ref(name, sourceAnalysisId = NULL)
@@ -36,6 +36,6 @@ the full underscore path (e.g. \code{"ttestDescriptives_table"}).
 output. Use for prose: abstracts, interpretations, conclusions.
 }
 \seealso{
-\code{\link{rr_compose_results}}, \code{\link{rr_create_annotation}},
-\code{\link{rr_write_report}}.
+\code{\link{ar_compose_results}}, \code{\link{ar_create_annotation}},
+\code{\link{ar_write_report}}.
 }

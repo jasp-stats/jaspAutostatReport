@@ -1,5 +1,5 @@
-\name{rr_results}
-\alias{rr_results}
+\name{ar_results}
+\alias{ar_results}
 \title{Read and normalize the RDS results for a finished analysis}
 \description{
 Calls \code{analysis_results} to obtain the \code{jaspResultsRds} path, reads
@@ -11,7 +11,7 @@ stable programmatic keys. Per-analysis getters use positional indexing
 internally so scripts never have to deal with this.
 }
 \usage{
-rr_results(analysisId)
+ar_results(analysisId)
 }
 \arguments{
 \item{analysisId}{Integer analysis identifier (must be finished).}
@@ -35,5 +35,5 @@ Known jaspBase warts handled here:
 }
 }
 \seealso{
-\code{\link{rr_analysis_results}} for the underlying RPC call.
+\code{\link{ar_analysis_results}} for the underlying RPC call.
 }

@@ -1,5 +1,5 @@
 #'
-#' Utilities for RoboReport script authors.
+#' Utilities for Autostat Report script authors.
 #'
 #' These functions help script authors write getters and compose reports
 #' without depending on jaspBase internals. The per-analysis getter logic
@@ -26,7 +26,7 @@
 #' @return A data.frame with the intersection of `cols` and `names(df)`,
 #'   in the order of `cols`. NULL if `df` is NULL.
 #' @export
-rr_select <- function(df, cols) {
+ar_select <- function(df, cols) {
   if (is.null(df)) return(NULL)
   present <- cols[cols %in% names(df)]
   df[, present, drop = FALSE]
@@ -46,7 +46,7 @@ rr_select <- function(df, cols) {
 #' @param name Element name.
 #' @return The element, or NULL if not found.
 #' @export
-rr_get <- function(x, name) {
+ar_get <- function(x, name) {
   if (is.null(x) || !is.list(x)) return(NULL)
   if (!name %in% names(x)) return(NULL)
   x[[name]]
@@ -59,14 +59,14 @@ rr_get <- function(x, name) {
 #' Read the current options of an analysis.
 #'
 #' Convenience wrapper around `get_analyses_state` that returns just the
-#' options list for a single analysis. Used by `roboreport_main` to read
+#' options list for a single analysis. Used by `autostatreport_main` to read
 #' the source analysis's initial options before mapping them.
 #'
 #' @param analysisId Integer analysis identifier.
 #' @return Named list of option name/value pairs.
 #' @export
-rr_get_options <- function(analysisId) {
-  state <- rr_get_analyses_state(
+ar_get_options <- function(analysisId) {
+  state <- ar_get_analyses_state(
     analysisIds       = as.integer(analysisId),
     include_options   = TRUE,
     options_meta_diff = FALSE
@@ -78,20 +78,27 @@ rr_get_options <- function(analysisId) {
 
 #' Create a new analysis and run it with the given options.
 #'
-#' Convenience wrapper for the RoboReport sibling pattern: scripts create
-#' a new analysis (typically with enhanced options), run it, and read its
-#' results. Returns the new analysis ID.
+#' Convenience wrapper for the Autostat Report sibling pattern: scripts create
+#' a new analysis (typically with enhanced options), run it, read its
+#' results and compose the report into it with `ar_compose_results()`, which
+#' also makes it read-only. Returns the new analysis ID.
 #'
 #' @param module JASP module name (e.g. "jaspTTests").
 #' @param analysis Analysis name (e.g. "TTestIndependent").
 #' @param options Named list of option name/value pairs.
 #' @param wait If TRUE (default), block until finished or timeout.
-#' @param timeoutMs Max milliseconds to wait (default 60000).
+#' @param timeoutMs Max milliseconds to wait (default 120000).
+#' @param title Optional title for the new analysis. `NULL` (default) keeps
+#'   the analysis's own default title.
+#' @param aiLabel If `TRUE`, JASP appends `" (AI)"` to the title. Default
+#'   `FALSE`: the report is not AI-generated.
 #' @return Integer analysis ID of the newly created and run analysis.
 #' @export
-rr_create_and_run <- function(module, analysis, options,
-                               wait = TRUE, timeoutMs = 120000L) {
-  sib <- rr_analysis_create(module, analysis)
-  rr_analysis_run(sib$analysisId, options, wait = wait, timeoutMs = timeoutMs)
+ar_create_and_run <- function(module, analysis, options,
+                              wait = TRUE, timeoutMs = 120000L,
+                              title = NULL, aiLabel = FALSE) {
+  sib <- ar_analysis_create(module, analysis, title = title,
+                            aiLabel = aiLabel)
+  ar_analysis_run(sib$analysisId, options, wait = wait, timeoutMs = timeoutMs)
   sib$analysisId
 }

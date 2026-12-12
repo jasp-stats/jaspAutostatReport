@@ -18,7 +18,7 @@
 #' Known jaspBase warts handled here:
 #'   - jaspObjectEnvironment attr: XPtr bloat (729K -> 715 bytes).
 #'   - Elements named by localized TITLE, not stable KEY. Getters use
-#'     positional indexing to survive this; rr_results() returns whatever
+#'     positional indexing to survive this; ar_results() returns whatever
 #'     names the RDS has.
 #'   - Placeholder strings (".", "") for uncomputed values.
 #'   - .isNewGroup internal column leaks into the data.frame.
@@ -35,15 +35,15 @@
 #'
 #' The returned list elements are named by jaspBase's localized TITLES,
 #' not the stable programmatic keys. Per-analysis getters (e.g.
-#' `rr_ttest_independent()`) use positional indexing internally so scripts
+#' `ar_ttest_independent()`) use positional indexing internally so scripts
 #' never have to deal with this.
 #'
 #' @param analysisId Integer analysis identifier (must be finished).
 #' @return A named list of data.frames and/or plot lists.
 #' @export
-rr_results <- function(analysisId) {
+ar_results <- function(analysisId) {
 
-  resp <- rr_analysis_results(analysisId)
+  resp <- ar_analysis_results(analysisId)
 
   rds_path <- resp$jaspResultsRds
   if (is.null(rds_path))
@@ -54,7 +54,7 @@ rr_results <- function(analysisId) {
     stop("jaspResults.rds not found at: ", rds_path, call. = FALSE)
 
   x <- readRDS(rds_path)
-  .rr_strip(x)
+  .ar_strip(x)
 }
 
 # ============================================================================
@@ -67,13 +67,13 @@ rr_results <- function(analysisId) {
 #'   (container or plot), or scalar.
 #' @return Clean R object - bare data.frame, plain list, or scalar.
 #' @keywords internal
-.rr_strip <- function(obj) {
-  if (.rr_is_jasp_table(obj)) {
-    .rr_clean_table(obj)
-  } else if (.rr_is_jasp_plot(obj)) {
-    .rr_clean_plot(obj)
+.ar_strip <- function(obj) {
+  if (.ar_is_jasp_table(obj)) {
+    .ar_clean_table(obj)
+  } else if (.ar_is_jasp_plot(obj)) {
+    .ar_clean_plot(obj)
   } else if (is.list(obj) && !is.data.frame(obj)) {
-    .rr_clean_container(obj)
+    .ar_clean_container(obj)
   } else {
     # Scalar or unexpected - return as-is
     obj
@@ -88,7 +88,7 @@ rr_results <- function(analysisId) {
 #'
 #' jaspTable::toRObject() returns a data.frame with class
 #' c("jaspTableWrapper", "jaspWrapper", "data.frame").
-.rr_is_jasp_table <- function(obj) {
+.ar_is_jasp_table <- function(obj) {
   is.data.frame(obj) && "jaspTableWrapper" %in% class(obj)
 }
 
@@ -96,7 +96,7 @@ rr_results <- function(analysisId) {
 #'
 #' jaspPlot::toRObject() returns a list with class
 #' c("jaspPlotWrapper", "jaspWrapper") containing $plotObject.
-.rr_is_jasp_plot <- function(obj) {
+.ar_is_jasp_plot <- function(obj) {
   is.list(obj) && !is.data.frame(obj) &&
     "jaspPlotWrapper" %in% class(obj) &&
     "plotObject" %in% names(obj)
@@ -111,7 +111,7 @@ rr_results <- function(analysisId) {
 #' Strips: jaspObjectEnvironment, footnotes attr, wrapper class.
 #' Drops: .isNewGroup column (internal jaspBase bookkeeping).
 #' Fixes: placeholder strings (".", "", "NaN") -> NA.
-.rr_clean_table <- function(df) {
+.ar_clean_table <- function(df) {
 
   # Strip wrapper attributes
   attr(df, "jaspObjectEnvironment") <- NULL
@@ -139,9 +139,9 @@ rr_results <- function(analysisId) {
 #' Strips wrapper attributes. The plot object (ggplot, lattice, etc.) is
 #' preserved if present. When the RDS was saved with JASP_RDS_STRIP=1
 #' (the JASP default), plotObject is NULL to avoid ~57MB of ggplot
-#' environment bloat - in that case RoboReport reads the PNG path from
+#' environment bloat - in that case Autostat Report reads the PNG path from
 #' the JSON results instead.
-.rr_clean_plot <- function(plot_list) {
+.ar_clean_plot <- function(plot_list) {
 
   result <- list(plotObject = plot_list$plotObject)
 
@@ -151,7 +151,7 @@ rr_results <- function(analysisId) {
     attr(result, "title") <- title
 
   # Preserve machine-readable export data if the analysis author tagged it.
-  # This is the key mechanism for RoboReport to access plot-computed values
+  # This is the key mechanism for Autostat Report to access plot-computed values
   # (e.g., median effect size, credible intervals) without needing the
   # full ggplot object.
   if (!is.null(plot_list$export))
@@ -165,14 +165,14 @@ rr_results <- function(analysisId) {
 #' Recursively strips each child. The container itself has wrapper
 #' attributes that must be removed before recursing, otherwise the
 #' jaspObjectEnvironment XPtr bloat persists.
-.rr_clean_container <- function(container) {
+.ar_clean_container <- function(container) {
 
   # Strip wrapper attributes FIRST - this kills the XPtr bloat at the root
   attr(container, "jaspObjectEnvironment") <- NULL
   attr(container, "class")                 <- "list"
 
   # Recursively clean each child
-  result <- lapply(container, .rr_strip)
+  result <- lapply(container, .ar_strip)
 
   # Preserve the title if present (useful for debugging)
   title <- attr(container, "title")

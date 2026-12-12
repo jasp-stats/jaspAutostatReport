@@ -1,5 +1,5 @@
 #'
-#' Formatting helpers for RoboReport scripts.
+#' Formatting helpers for Autostat Report scripts.
 #'
 #' Generic formatting functions for common statistical reporting needs.
 #' These produce strings suitable for embedding in markdown text via

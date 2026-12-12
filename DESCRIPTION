@@ -1,6 +1,6 @@
-Package: jaspRoboReport
+Package: jaspAutostatReport
 Type: Package
-Title: JASP RoboReport
+Title: JASP Autostat Report
 Version: 0.1.0
 Date: 2026-07-17
 Authors@R: person("JASP Team", role = c("aut", "cre"))
