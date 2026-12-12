@@ -83,6 +83,10 @@ ar_get_options <- function(analysisId) {
 #' results and compose the report into it with `ar_compose_results()`, which
 #' also makes it read-only. Returns the new analysis ID.
 #'
+#' Inside `run_script()` the sibling is created on the same dataset and
+#' filter as the source analysis the report is about, not on whichever
+#' dataset the GUI shows (see `ar_analysis_create()`).
+#'
 #' @param module JASP module name (e.g. "jaspTTests").
 #' @param analysis Analysis name (e.g. "TTestIndependent").
 #' @param options Named list of option name/value pairs.
@@ -92,13 +96,23 @@ ar_get_options <- function(analysisId) {
 #'   the analysis's own default title.
 #' @param aiLabel If `TRUE`, JASP appends `" (AI)"` to the title. Default
 #'   `FALSE`: the report is not AI-generated.
+#' @param dataSetId,filterId Optional dataset/filter to create the sibling
+#'   on instead of the source analysis's (see `ar_analysis_create()`).
 #' @return Integer analysis ID of the newly created and run analysis.
 #' @export
 ar_create_and_run <- function(module, analysis, options,
                               wait = TRUE, timeoutMs = 120000L,
-                              title = NULL, aiLabel = FALSE) {
+                              title = NULL, aiLabel = FALSE,
+                              dataSetId = NULL, filterId = NULL) {
   sib <- ar_analysis_create(module, analysis, title = title,
-                            aiLabel = aiLabel)
+                            aiLabel = aiLabel, dataSetId = dataSetId,
+                            filterId = filterId)
+  # JASP reports a failed create (e.g. an unknown filterId) as a result with
+  # status "error" and no analysisId.
+  if (identical(sib$status, "error") || is.null(sib$analysisId))
+    stop(sprintf("Could not create %s::%s: %s", module, analysis,
+                 sib$message %||% "no analysisId in the response"),
+         call. = FALSE)
   ar_analysis_run(sib$analysisId, options, wait = wait, timeoutMs = timeoutMs)
   sib$analysisId
 }

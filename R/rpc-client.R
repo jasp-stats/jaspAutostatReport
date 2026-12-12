@@ -17,6 +17,9 @@
 .ar_config$host      <- "127.0.0.1"
 .ar_config$port      <- 48164L
 .ar_config$timeoutMs <- 300000L  # 5 minutes
+# The analysis the running report is about; set by run_script() for the
+# duration of one script run. NULL outside run_script().
+.ar_config$sourceAnalysisId <- NULL
 
 #' Set the RPC endpoint. Called by `run_script()` on entry.
 #'
@@ -87,6 +90,55 @@ ar_call <- function(method, params = list()) {
 
 `%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
 
+# A dataset/filter id as JASP reports it: a single whole number >= 0, or
+# NULL when JASP did not report one (older JASP) or reported the -1 "none"
+# sentinel.
+.ar_learned_id <- function(x) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < 0 ||
+      x != round(x) || x > .Machine$integer.max)
+    return(NULL)
+  as.integer(x)
+}
+
+# A dataset/filter id passed by a script: must be a usable id.
+.ar_check_id <- function(x, what) {
+  id <- .ar_learned_id(x)
+  if (is.null(id))
+    stop(sprintf("'%s' must be a single non-negative whole number, got: %s",
+                 what, paste(format(x), collapse = ", ")), call. = FALSE)
+  id
+}
+
+# The dataSetId/filterId params for analysis_create.
+#
+# Explicit ids are sent as given. Without them, inside run_script() the new
+# analysis is bound to the data of the source analysis: its filterId when
+# JASP reports one (a filter belongs to exactly one dataset, so it fixes
+# both), else its dataSetId. Outside run_script(), or when JASP reports
+# neither (JASP without multiple datasets), no params: the request is the
+# same as before these params existed.
+.ar_binding_params <- function(dataSetId = NULL, filterId = NULL) {
+  params <- list()
+
+  if (!is.null(dataSetId) || !is.null(filterId)) {
+    if (!is.null(dataSetId)) params$dataSetId <- .ar_check_id(dataSetId, "dataSetId")
+    if (!is.null(filterId))  params$filterId  <- .ar_check_id(filterId, "filterId")
+    return(params)
+  }
+
+  sourceId <- .ar_config$sourceAnalysisId
+  if (is.null(sourceId))
+    return(params)
+
+  binding <- ar_analysis_binding(sourceId)
+  if (!is.null(binding$filterId))
+    params$filterId <- binding$filterId
+  else if (!is.null(binding$dataSetId))
+    params$dataSetId <- binding$dataSetId
+
+  params
+}
+
 # ============================================================================
 # Tool wrappers - 1:1 with the OpenRPC spec
 # ============================================================================
@@ -105,24 +157,71 @@ ar_call <- function(method, params = list()) {
 #' output is deterministic, not AI-generated, so this wrapper asks JASP to
 #' leave the suffix off (`aiLabel = FALSE`).
 #'
+#' With several datasets open, JASP binds a new analysis to the dataset shown
+#' in the GUI unless told otherwise. Inside `run_script()` this wrapper
+#' therefore binds the new analysis to the data of the source analysis the
+#' report is about: it looks up the source's binding with
+#' `ar_analysis_binding()` (one extra RPC call) and sends its `filterId`, or
+#' its `dataSetId` if JASP reports no filter. A JASP without multiple
+#' datasets reports neither; nothing is sent then and the request is the
+#' same as without these parameters. Pass `dataSetId` and/or `filterId` to
+#' choose the binding yourself (no lookup then).
+#'
 #' @param module JASP module name (e.g. `"jaspTTests"`).
 #' @param analysis Analysis name within the module (e.g. `"TTestIndependent"`).
 #' @param title Optional title for the new analysis. `NULL` (default) keeps
 #'   the analysis's own default title.
 #' @param aiLabel If `TRUE`, JASP appends `" (AI)"` to the title. Default
 #'   `FALSE`.
+#' @param dataSetId Optional id of the dataset to create the analysis on
+#'   (bound to that dataset's default filter). `NULL` (default): see above.
+#' @param filterId Optional id of the filter to create the analysis on; it
+#'   determines the dataset too. If both are given they must agree. `NULL`
+#'   (default): see above.
 #' @return List with `status`, `analysisId`, `module`, `analysis`, `options`,
-#'   `optionMeta`.
+#'   `optionMeta` (newer JASP also `dataSetId`, `filterId`).
 #' @export
 ar_analysis_create <- function(module, analysis, title = NULL,
-                               aiLabel = FALSE) {
+                               aiLabel = FALSE, dataSetId = NULL,
+                               filterId = NULL) {
   params <- list(
     module   = module,
     analysis = analysis,
     aiLabel  = isTRUE(aiLabel)
   )
   if (!is.null(title)) params$title <- title
+  params <- c(params, .ar_binding_params(dataSetId, filterId))
   ar_call("analysis_create", params)
+}
+
+#' Read which dataset and filter an analysis runs on.
+#'
+#' Asks JASP for the analysis's identity (`analysis_results` with
+#' `wait = FALSE`: returns at once, never runs anything). A JASP with
+#' multiple datasets reports the analysis's `dataSetId` and `filterId`;
+#' an older JASP reports neither.
+#'
+#' @param analysisId Integer analysis identifier.
+#' @return Named list with `dataSetId` and/or `filterId` (integers), holding
+#'   only the ids JASP reported; an empty list if it reported none. Errors
+#'   if the analysis does not exist.
+#' @export
+ar_analysis_binding <- function(analysisId) {
+  resp <- ar_analysis_results(analysisId, wait = FALSE, timeoutMs = 0L)
+
+  # JASP reports handler failures (e.g. an unknown analysisId) as a result
+  # with status "error", not as a JSON-RPC error.
+  if (identical(resp$status, "error"))
+    stop(sprintf("Cannot read the dataset binding of analysis %s: %s",
+                 analysisId, resp$message %||% "unknown error"),
+         call. = FALSE)
+
+  binding <- list()
+  for (key in c("dataSetId", "filterId")) {
+    id <- .ar_learned_id(resp[[key]])
+    if (!is.null(id)) binding[[key]] <- id
+  }
+  binding
 }
 
 #' Set options on an analysis and run it, blocking up to `timeoutMs`.

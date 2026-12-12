@@ -12,7 +12,8 @@ analyses, and navigate results without depending on jaspBase internals.
 ar_get_options(analysisId)
 
 ar_create_and_run(module, analysis, options, wait = TRUE,
-                  timeoutMs = 120000L, title = NULL, aiLabel = FALSE)
+                  timeoutMs = 120000L, title = NULL, aiLabel = FALSE,
+                  dataSetId = NULL, filterId = NULL)
 
 ar_select(df, cols)
 
@@ -29,6 +30,8 @@ ar_get(x, name)
 the analysis's own default title.}
 \item{aiLabel}{If \code{TRUE}, JASP appends \code{" (AI)"} to the title.
 Default \code{FALSE}: the report is not AI-generated.}
+\item{dataSetId, filterId}{Optional dataset/filter to create the sibling on
+instead of the source analysis's (see \code{\link{ar_analysis_create}}).}
 \item{df}{A data.frame (possibly \code{NULL}).}
 \item{cols}{Character vector of desired column names.}
 \item{x}{A list (possibly \code{NULL}).}
@@ -47,6 +50,12 @@ is \code{NULL}.
 \code{ar_get()} returns the element, or \code{NULL} if not found.
 }
 \details{
+Inside \code{\link{run_script}()}, \code{ar_create_and_run()} creates the
+sibling on the same dataset and filter as the source analysis the report is
+about, not on whichever dataset the GUI shows (see
+\code{\link{ar_analysis_create}}). It stops with an error if JASP could not
+create the analysis.
+
 \code{ar_select()} differs from \code{df[, cols]} in that it silently drops
 requested columns that are absent, letting getters list the full ideal column
 set without breaking when the analysis omits columns for disabled options.

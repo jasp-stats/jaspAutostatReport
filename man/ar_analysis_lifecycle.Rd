@@ -1,5 +1,6 @@
 \name{ar_analysis_lifecycle}
 \alias{ar_analysis_create}
+\alias{ar_analysis_binding}
 \alias{ar_analysis_run}
 \alias{ar_analysis_results}
 \alias{ar_get_analyses_state}
@@ -10,7 +11,10 @@ Thin 1:1 wrappers around the JASP analysis-lifecycle RPC methods. These
 create, run, and inspect analyses in the workspace.
 }
 \usage{
-ar_analysis_create(module, analysis, title = NULL, aiLabel = FALSE)
+ar_analysis_create(module, analysis, title = NULL, aiLabel = FALSE,
+                   dataSetId = NULL, filterId = NULL)
+
+ar_analysis_binding(analysisId)
 
 ar_analysis_run(analysisId, options, wait = TRUE,
                 timeoutMs = 120000L, optionMetaDelta = TRUE)
@@ -31,6 +35,11 @@ ar_analysis_context(module, analysis)
 the analysis's own default title.}
 \item{aiLabel}{If \code{TRUE}, JASP appends \code{" (AI)"} to the title of the
 new analysis. Default \code{FALSE}.}
+\item{dataSetId}{Optional id of the dataset to create the analysis on (bound
+to that dataset's default filter). \code{NULL} (default): see Details.}
+\item{filterId}{Optional id of the filter to create the analysis on; it
+determines the dataset too. If both are given they must agree. \code{NULL}
+(default): see Details.}
 \item{analysisId}{Integer analysis identifier.}
 \item{options}{Named list of option name/value pairs to set.}
 \item{wait}{If \code{TRUE} (default), block until finished or timeout.}
@@ -49,7 +58,11 @@ descriptions (default \code{FALSE}).}
 \value{
 \code{ar_analysis_create()} returns a list with \code{status},
 \code{analysisId}, \code{module}, \code{analysis}, \code{options},
-\code{optionMeta}.
+\code{optionMeta} (newer JASP also \code{dataSetId}, \code{filterId}).
+
+\code{ar_analysis_binding()} returns a named list with \code{dataSetId}
+and/or \code{filterId} (integers), holding only the ids JASP reported; an
+empty list if it reported none. It errors if the analysis does not exist.
 
 \code{ar_analysis_run()} returns a list with \code{status}
 (\code{"success"}/\code{"running"}/\code{"error"}), \code{analysisId},
@@ -70,6 +83,20 @@ JASP marks analyses created over RPC with an \code{" (AI)"} title suffix,
 because the RPC toolset is mostly driven by AI agents. Autostat Report output
 is deterministic, not AI-generated, so \code{ar_analysis_create()} asks JASP
 to leave the suffix off (\code{aiLabel = FALSE}).
+
+With several datasets open, JASP binds a new analysis to the dataset shown
+in the GUI unless told otherwise. Inside \code{\link{run_script}()},
+\code{ar_analysis_create()} therefore binds the new analysis to the data of
+the source analysis the report is about: it looks up the source's binding
+with \code{ar_analysis_binding()} (one extra RPC call) and sends its
+\code{filterId}, or its \code{dataSetId} if JASP reports no filter. A JASP
+without multiple datasets reports neither; nothing is sent then and the
+request is the same as without these parameters. Pass \code{dataSetId}
+and/or \code{filterId} to choose the binding yourself (no lookup then).
+
+\code{ar_analysis_binding()} asks JASP for the analysis's identity
+(\code{analysis_results} with \code{wait = FALSE}: returns at once, never
+runs anything).
 
 \code{ar_analysis_run()} combines setOptions + run + (optionally)
 wait-for-results in one call. If \code{wait} is \code{TRUE} and the analysis

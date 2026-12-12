@@ -45,7 +45,10 @@
 #' every script must define.
 #'
 #' Endpoint configuration (`rpcHost`/`rpcPort`) is stored in a
-#' package-level environment; script code never touches it directly.
+#' package-level environment; script code never touches it directly. So is
+#' `analysisId` for the duration of the run: `ar_analysis_create()` and
+#' `ar_create_and_run()` use it to create sibling analyses on the source
+#' analysis's dataset and filter.
 #'
 #' @param path Filesystem path to the Autostat Report script.
 #' @param analysisId The integer ID of the source analysis to report on.
@@ -62,6 +65,12 @@ run_script <- function(path, analysisId, rpcHost, rpcPort,
 
   # Store endpoint config for ar_call() - script code never sees these.
   .ar_set_endpoint(host = rpcHost, port = rpcPort, timeoutMs = timeoutMs)
+
+  # Remember the source analysis for this run, so ar_analysis_create() /
+  # ar_create_and_run() bind the sibling to the source's dataset and filter.
+  previousSourceId <- .ar_config$sourceAnalysisId
+  .ar_config$sourceAnalysisId <- as.integer(analysisId)
+  on.exit(.ar_config$sourceAnalysisId <- previousSourceId, add = TRUE)
 
   # Source into a fresh env whose parent is this package's namespace.
   # This lets script code call ar_results(), ar_analysis_run(), etc.

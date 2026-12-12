@@ -91,6 +91,18 @@ Both need a JASP whose RPC methods know the `aiLabel`/`title` parameters of
 An older JASP ignores them: the report then still appears, but editable and
 titled `... (AI)`.
 
+The sibling is created on the **same dataset and filter as the source
+analysis**. With several datasets open, JASP would otherwise bind a new
+analysis to whichever dataset the GUI shows, and the report would describe
+the wrong data. `run_script()` remembers the source `analysisId`;
+`ar_analysis_create()` (and so `ar_create_and_run()`) then reads the source's
+binding with `ar_analysis_binding()` (one extra RPC call) and passes its
+`filterId` (or, if JASP reports no filter, its `dataSetId`) to
+`analysis_create`. A JASP without multiple datasets reports neither, and the
+`analysis_create` request is then exactly as before. To choose the binding
+yourself, pass `dataSetId` and/or `filterId` to `ar_create_and_run()` or
+`ar_analysis_create()`.
+
 `run_script()` errors out if `autostatreport_main` is missing or is not a
 function. Errors raised inside the script (via `stop()`) are surfaced to the
 user by the C++ manager as a warning dialog.
@@ -172,7 +184,8 @@ effect. This is how the resolution order itself was verified.
 
 | Function | Purpose |
 |---|---|
-| `ar_analysis_create()` | Create a new analysis by `module` + `analysis`. |
+| `ar_analysis_create()` | Create a new analysis by `module` + `analysis`, on the source analysis's dataset/filter (or given `dataSetId`/`filterId`). |
+| `ar_analysis_binding()` | Read the `dataSetId`/`filterId` an analysis runs on (empty on JASP without multiple datasets). |
 | `ar_analysis_run()` | Set options and run, optionally blocking for results. |
 | `ar_analysis_results()` | Poll for results of a running analysis. |
 | `ar_get_analyses_state()` | Snapshot options/results for one or more analyses. |
@@ -183,7 +196,7 @@ effect. This is how the resolution order itself was verified.
 | Function | Purpose |
 |---|---|
 | `ar_get_options()` | Read the current options of one analysis. |
-| `ar_create_and_run()` | Create + run a sibling analysis (no `(AI)` title suffix); returns its ID. |
+| `ar_create_and_run()` | Create + run a sibling analysis on the source's dataset/filter (no `(AI)` title suffix); returns its ID. |
 | `ar_results()` | Read and normalize the RDS results into clean data.frames. |
 | `ar_select()` | Select existing columns from a data.frame (drops missing). |
 | `ar_get()` | Safe `[[` that returns `NULL` for absent elements. |
