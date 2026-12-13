@@ -92,8 +92,10 @@ ar_get_options <- function(analysisId) {
 #' @param options Named list of option name/value pairs.
 #' @param wait If TRUE (default), block until finished or timeout.
 #' @param timeoutMs Max milliseconds to wait (default 120000).
-#' @param title Optional title for the new analysis. `NULL` (default) keeps
-#'   the analysis's own default title.
+#' @param title Optional title for the new analysis. `NULL` (default): the
+#'   title of the source analysis the report is about (outside
+#'   `run_script()`: the analysis's default title), followed by
+#'   `" (Autostat Report)"`. A title given here is used as it is.
 #' @param aiLabel If `TRUE`, JASP appends `" (AI)"` to the title. Default
 #'   `FALSE`: the report is not AI-generated.
 #' @param dataSetId,filterId Optional dataset/filter to create the sibling
@@ -104,6 +106,7 @@ ar_create_and_run <- function(module, analysis, options,
                               wait = TRUE, timeoutMs = 120000L,
                               title = NULL, aiLabel = FALSE,
                               dataSetId = NULL, filterId = NULL) {
+  if (is.null(title)) title <- .ar_report_title(module, analysis)
   sib <- ar_analysis_create(module, analysis, title = title,
                             aiLabel = aiLabel, dataSetId = dataSetId,
                             filterId = filterId)
@@ -115,4 +118,26 @@ ar_create_and_run <- function(module, analysis, options,
          call. = FALSE)
   ar_analysis_run(sib$analysisId, options, wait = wait, timeoutMs = timeoutMs)
   sib$analysisId
+}
+
+# Title of a report sibling: the source analysis's current title (so a title the
+# user edited carries over), else the analysis's default title from the module,
+# followed by " (Autostat Report)". NULL when JASP gives neither: the sibling
+# then keeps its default title without the suffix.
+.ar_report_title <- function(module, analysis) {
+  base <- NULL
+  sourceId <- .ar_config$sourceAnalysisId
+  if (!is.null(sourceId)) {
+    listed <- tryCatch(ar_analyses_list()$analyses, error = function(e) NULL)
+    for (a in listed)
+      if (identical(as.integer(a$id), as.integer(sourceId))) base <- a$title
+  }
+  if (is.null(base)) {
+    modules <- tryCatch(ar_modules_list()$modules, error = function(e) NULL)
+    for (m in modules) if (identical(m$name, module))
+      for (a in m$analyses)
+        if (identical(a$name %||% a$analysis, analysis)) base <- a$title
+  }
+  if (!is.character(base) || length(base) != 1L || !nzchar(base)) return(NULL)
+  paste0(base, " (Autostat Report)")
 }

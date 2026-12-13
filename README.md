@@ -82,9 +82,10 @@ autostatreport_main <- function(analysisId) {
 The report is a **read-only analysis**: `ar_compose_results()` asks JASP to
 freeze the sibling's form and never run it again (`readOnly = TRUE`, the
 default), so the report cannot be wiped by a changed option or a refresh. Its
-title is the analysis's own title: `ar_create_and_run()` asks JASP to leave
-off the `(AI)` suffix it puts on analyses created over RPC
-(`aiLabel = FALSE`, the default), because the report is not AI-generated.
+title is the source analysis's title followed by ` (Autostat Report)`
+(pass `title` to `ar_create_and_run()` for another one). JASP's own `(AI)`
+suffix for analyses created over RPC is left off (`aiLabel = FALSE`, the
+default), because the report is not AI-generated.
 
 Both need a JASP whose RPC methods know the `aiLabel`/`title` parameters of
 `analysis_create` and the `readOnly` parameter of `analysis_composeResults`.
@@ -196,7 +197,7 @@ effect. This is how the resolution order itself was verified.
 | Function | Purpose |
 |---|---|
 | `ar_get_options()` | Read the current options of one analysis. |
-| `ar_create_and_run()` | Create + run a sibling analysis on the source's dataset/filter (no `(AI)` title suffix); returns its ID. |
+| `ar_create_and_run()` | Create + run a sibling analysis on the source's dataset/filter (title ends in ` (Autostat Report)`, no `(AI)`); returns its ID. |
 | `ar_results()` | Read and normalize the RDS results into clean data.frames. |
 | `ar_select()` | Select existing columns from a data.frame (drops missing). |
 | `ar_get()` | Safe `[[` that returns `NULL` for absent elements. |

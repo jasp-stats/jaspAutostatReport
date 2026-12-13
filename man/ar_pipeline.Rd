@@ -26,8 +26,10 @@ ar_get(x, name)
 \item{options}{Named list of option name/value pairs.}
 \item{wait}{If \code{TRUE} (default), block until finished or timeout.}
 \item{timeoutMs}{Max milliseconds to wait (default 120000).}
-\item{title}{Optional title for the new analysis. \code{NULL} (default) keeps
-the analysis's own default title.}
+\item{title}{Optional title for the new analysis. \code{NULL} (default): the
+title of the source analysis the report is about (outside
+\code{run_script()}: the analysis's default title), followed by
+\code{" (Autostat Report)"}. A title given here is used as it is.}
 \item{aiLabel}{If \code{TRUE}, JASP appends \code{" (AI)"} to the title.
 Default \code{FALSE}: the report is not AI-generated.}
 \item{dataSetId, filterId}{Optional dataset/filter to create the sibling on
