@@ -12,7 +12,7 @@ create, run, and inspect analyses in the workspace.
 }
 \usage{
 ar_analysis_create(module, analysis, title = NULL, aiLabel = FALSE,
-                   dataSetId = NULL, filterId = NULL)
+                   dataSetId = NULL, filterId = NULL, lockForm = FALSE)
 
 ar_analysis_binding(analysisId)
 
@@ -40,6 +40,10 @@ to that dataset's default filter). \code{NULL} (default): see Details.}
 \item{filterId}{Optional id of the filter to create the analysis on; it
 determines the dataset too. If both are given they must agree. \code{NULL}
 (default): see Details.}
+\item{lockForm}{If \code{TRUE}, JASP disables the options form of the new
+analysis for the user from the start; \code{ar_analysis_run()} can still set
+options. Used for report siblings, so the user cannot change options while
+the report is being built. Default \code{FALSE}; an older JASP ignores it.}
 \item{analysisId}{Integer analysis identifier.}
 \item{options}{Named list of option name/value pairs to set.}
 \item{wait}{If \code{TRUE} (default), block until finished or timeout.}

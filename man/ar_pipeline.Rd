@@ -56,7 +56,9 @@ Inside \code{\link{run_script}()}, \code{ar_create_and_run()} creates the
 sibling on the same dataset and filter as the source analysis the report is
 about, not on whichever dataset the GUI shows (see
 \code{\link{ar_analysis_create}}). It stops with an error if JASP could not
-create the analysis.
+create the analysis. The sibling's options form is disabled for the user from
+the moment it is created (\code{lockForm}), so nothing can be changed while the
+report is being built.
 
 \code{ar_select()} differs from \code{df[, cols]} in that it silently drops
 requested columns that are absent, letting getters list the full ideal column

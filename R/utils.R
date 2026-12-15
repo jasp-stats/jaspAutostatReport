@@ -81,7 +81,9 @@ ar_get_options <- function(analysisId) {
 #' Convenience wrapper for the Autostat Report sibling pattern: scripts create
 #' a new analysis (typically with enhanced options), run it, read its
 #' results and compose the report into it with `ar_compose_results()`, which
-#' also makes it read-only. Returns the new analysis ID.
+#' also makes it read-only. The sibling's options form is disabled for the
+#' user from the moment it is created, so nothing can be changed while the
+#' report is being built. Returns the new analysis ID.
 #'
 #' Inside `run_script()` the sibling is created on the same dataset and
 #' filter as the source analysis the report is about, not on whichever
@@ -109,7 +111,7 @@ ar_create_and_run <- function(module, analysis, options,
   if (is.null(title)) title <- .ar_report_title(module, analysis)
   sib <- ar_analysis_create(module, analysis, title = title,
                             aiLabel = aiLabel, dataSetId = dataSetId,
-                            filterId = filterId)
+                            filterId = filterId, lockForm = TRUE)
   # JASP reports a failed create (e.g. an unknown filterId) as a result with
   # status "error" and no analysisId.
   if (identical(sib$status, "error") || is.null(sib$analysisId))

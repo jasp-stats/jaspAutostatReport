@@ -178,17 +178,23 @@ ar_call <- function(method, params = list()) {
 #' @param filterId Optional id of the filter to create the analysis on; it
 #'   determines the dataset too. If both are given they must agree. `NULL`
 #'   (default): see above.
+#' @param lockForm If `TRUE`, JASP disables the options form of the new
+#'   analysis for the user from the start; `ar_analysis_run()` can still set
+#'   options. Used for report siblings, so the user cannot change options
+#'   while the report is being built. Default `FALSE`; an older JASP ignores
+#'   it.
 #' @return List with `status`, `analysisId`, `module`, `analysis`, `options`,
 #'   `optionMeta` (newer JASP also `dataSetId`, `filterId`).
 #' @export
 ar_analysis_create <- function(module, analysis, title = NULL,
                                aiLabel = FALSE, dataSetId = NULL,
-                               filterId = NULL) {
+                               filterId = NULL, lockForm = FALSE) {
   params <- list(
     module   = module,
     analysis = analysis,
     aiLabel  = isTRUE(aiLabel)
   )
+  if (isTRUE(lockForm)) params$lockForm <- TRUE
   if (!is.null(title)) params$title <- title
   params <- c(params, .ar_binding_params(dataSetId, filterId))
   ar_call("analysis_create", params)
