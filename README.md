@@ -108,8 +108,9 @@ yourself, pass `dataSetId` and/or `filterId` to `ar_create_and_run()` or
 function. Errors raised inside the script (via `stop()`) are surfaced to the
 user by the C++ manager as a warning dialog.
 
-See `tmp/roboreport/SCRIPT_GUIDE.md` in the `jasp-desktop` repo for the full
-authoring guide (element-naming rules, validation playbook, worked examples).
+See `Docs/development/autostatreport/SCRIPT_GUIDE.md` in the `jasp-desktop` repo
+for the full authoring guide (element-naming rules, validation playbook, worked
+examples).
 
 ---
 
