@@ -1,5 +1,5 @@
-\name{rr_call}
-\alias{rr_call}
+\name{ar_call}
+\alias{ar_call}
 \title{Call a JASP JSON-RPC method over HTTP}
 \description{
 Sends a JSON-RPC 2.0 POST to the JASP RPC server and returns the parsed
@@ -8,10 +8,10 @@ response contains a JSON-RPC \code{error} object.
 
 The JASP dispatcher enforces a single in-flight call at a time. This blocking
 call naturally satisfies that constraint -- never issue concurrent
-\code{rr_call}s.
+\code{ar_call}s.
 }
 \usage{
-rr_call(method, params = list())
+ar_call(method, params = list())
 }
 \arguments{
 \item{method}{The JSON-RPC method name (e.g. \code{"analysis_run"}).}
