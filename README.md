@@ -40,9 +40,9 @@ graph TD
 
 ## Installation
 
-The package is installed into its own R library during the JASP build and put
-on `R_LIBS` for the engine process (see `Tools/CMake/R.cmake`). Script authors
-do not install it manually.
+The package is installed into its own R library during the JASP build and
+appended to `.libPaths()` inside the RCmdEngine when launching a report.
+Script authors do not install it manually.
 
 For local development you can load it directly:
 
@@ -50,7 +50,7 @@ For local development you can load it directly:
 devtools::load_all("Engine/jaspAutostatReport")
 ```
 
-Runtime dependencies (declared in `DESCRIPTION`): `httr2`, `jsonlite`, `glue`.
+Runtime dependencies (declared in `DESCRIPTION`): `curl`, `jsonlite`, `glue`.
 
 ---
 

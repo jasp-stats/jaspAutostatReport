@@ -16,7 +16,7 @@ License: GPL2+
 Encoding: UTF-8
 LazyData: true
 Imports:
-    httr2,
+    curl,
     jsonlite,
     glue
 RoxygenNote: 7.3.3

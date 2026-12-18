@@ -65,15 +65,29 @@ ar_call <- function(method, params = list()) {
     params  = params
   )
 
-  req <- httr2::request(.ar_endpoint()) |>
-    httr2::req_body_json(body) |>
-    httr2::req_timeout(.ar_config$timeoutMs / 1000) |>
-    httr2::req_error(is_error = ~ FALSE)  # we handle errors from the body
+  payload <- charToRaw(enc2utf8(as.character(
+    jsonlite::toJSON(body, auto_unbox = TRUE, digits = 22, null = "null")
+  )))
 
-  resp <- httr2::req_perform(req)
-  # The JASP RPC server sends Content-Type: text/plain (QHttpServer default)
-  # even though the body is valid JSON. Skip the content-type check.
-  json <- httr2::resp_body_json(resp, check_type = FALSE)
+  h <- curl::new_handle()
+  curl::handle_setopt(
+    h,
+    customrequest = "POST",
+    postfields    = payload,
+    postfieldsize = length(payload),
+    timeout_ms    = as.integer(.ar_config$timeoutMs),
+    noproxy       = "127.0.0.1,localhost,::1"
+  )
+  curl::handle_setheaders(
+    h,
+    "Content-Type" = "application/json",
+    "Expect"       = ""
+  )
+
+  resp <- curl::curl_fetch_memory(.ar_endpoint(), handle = h)
+  text <- rawToChar(resp$content)
+  Encoding(text) <- "UTF-8"
+  json <- jsonlite::fromJSON(text, simplifyVector = FALSE)
 
   if (!is.null(json$error)) {
     code <- json$error$code %||% -1L

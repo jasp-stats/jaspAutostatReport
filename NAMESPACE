@@ -32,6 +32,6 @@ export(fmt_mean_sd)
 export(fmt_bf)
 export(bf_evidence_category)
 
-import(httr2)
+import(curl)
 import(jsonlite)
 import(glue)
